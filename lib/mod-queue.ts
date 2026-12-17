@@ -178,6 +178,7 @@ export function useModQueue() {
   const addCase = useCallback(
     (item: Pick<ModItem, 'id' | 'title' | 'author' | 'avatar' | 'reason' | 'detail' | 'contentType'>) => {
       setItems((prev) => {
+        const base = prev ?? [];
         const next: ModItem[] = [
           {
             ...item,
@@ -186,7 +187,7 @@ export function useModQueue() {
             votes: [],
             tieRequested: false,
           },
-          ...prev.filter((p) => p.id !== item.id),
+          ...base.filter((p) => p.id !== item.id),
         ];
         try {
           localStorage.setItem(MOD_KEY, JSON.stringify(next));
