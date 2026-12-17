@@ -4,9 +4,12 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { BadgeCheck, Heart, MessageCircle, Music2, Play, Send, Smile, Share2 } from 'lucide-react';
-import { POSTS, STICKERS, CURRENT_USER, type Comment } from '@/lib/types';
+import { BadgeCheck, Flag, Heart, MessageCircle, Music2, Play, Send, Smile, Share2, Upload } from 'lucide-react';
+import { STICKERS, CURRENT_USER, type Comment, type Post } from '@/lib/types';
 import { useAppSettings } from '@/lib/app-settings';
+import { useContent } from '@/lib/content-store';
+import { UploadBar } from '@/components/upload-bar';
+import { ReportButton } from '@/components/report-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 function formatCount(n: number): string {
@@ -15,9 +18,8 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-function ShortViewer({ index }: { index: number }) {
+function ShortViewer({ post }: { post: Post }) {
   const { subscribed, toggleSubscribe } = useAppSettings();
-  const post = POSTS.filter((p) => p.type === 'short')[index];
   const isSubscribed = subscribed.includes(post.channel);
   const [liked, setLiked] = useState(false);
   const [comments, setComments] = useState<Comment[]>(post.comments);
@@ -106,6 +108,7 @@ function ShortViewer({ index }: { index: number }) {
             <Share2 className="h-7 w-7 drop-shadow" />
             <span className="text-[11px] font-medium">Compartir</span>
           </button>
+          <ReportButton postId={post.id} />
         </div>
 
         {/* Panel de comentarios */}
@@ -194,17 +197,20 @@ function ShortViewer({ index }: { index: number }) {
 }
 
 export default function ShortsPage() {
-  const shorts = POSTS.filter((p) => p.type === 'short');
+  const { posts, getStatus } = useContent();
+  const shorts = posts.filter((p) => p.type === 'short' && getStatus(p.id) !== 'bloqueado');
   const [index, setIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const safeIndex = Math.min(index, Math.max(0, shorts.length - 1));
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
       e.preventDefault();
-      if (e.deltaY > 0 && index < shorts.length - 1) setIndex((i) => i + 1);
-      if (e.deltaY < 0 && index > 0) setIndex((i) => i - 1);
+      if (e.deltaY > 0 && safeIndex < shorts.length - 1) setIndex((i) => i + 1);
+      if (e.deltaY < 0 && safeIndex > 0) setIndex((i) => i - 1);
     },
-    [index, shorts.length]
+    [safeIndex, shorts.length]
   );
 
   useEffect(() => {
@@ -214,26 +220,36 @@ export default function ShortsPage() {
     return () => el.removeEventListener('wheel', handleWheel);
   }, [handleWheel]);
 
-  const goNext = () => index < shorts.length - 1 && setIndex((i) => i + 1);
-  const goPrev = () => index > 0 && setIndex((i) => i - 1);
+  const goNext = () => safeIndex < shorts.length - 1 && setIndex((i) => i + 1);
+  const goPrev = () => safeIndex > 0 && setIndex((i) => i - 1);
 
   return (
     <div className="flex flex-col items-center">
+      <div className="w-full max-w-[420px] px-4 pt-4">
+        <UploadBar feed="shorts" />
+      </div>
+      {shorts.length === 0 ? (
+        <div className="flex h-[calc(100vh-3.5rem)] w-full max-w-[420px] flex-col items-center justify-center text-center px-8">
+          <p className="font-medium">No hay videos cortos</p>
+          <p className="mt-1 text-sm text-muted-foreground">Sube un video vertical de 60 s o menos para publicarlo aquí.</p>
+        </div>
+      ) : (
       <div
         ref={containerRef}
         className="relative h-[calc(100vh-3.5rem)] w-full max-w-[420px] overflow-hidden touch-pan-y"
       >
         <div
           className="flex flex-col transition-transform duration-500 ease-out"
-          style={{ transform: `translateY(-${index * 100}%)` }}
+          style={{ transform: `translateY(-${safeIndex * 100}%)` }}
         >
-          {shorts.map((_, i) => (
-            <div key={i} className="h-[calc(100vh-3.5rem)] w-full shrink-0">
-              <ShortViewer index={i} />
+          {shorts.map((post) => (
+            <div key={post.id} className="h-[calc(100vh-3.5rem)] w-full shrink-0">
+              <ShortViewer post={post} />
             </div>
           ))}
         </div>
       </div>
+      )}
 
       {/* Controles */}
       <div className="fixed bottom-6 right-6 z-40 flex flex-col gap-2">
@@ -241,7 +257,7 @@ export default function ShortsPage() {
           size="icon"
           variant="outline"
           onClick={goPrev}
-          disabled={index === 0}
+          disabled={safeIndex === 0}
           className="h-10 w-10 rounded-full bg-card/90 border-border backdrop-blur"
           aria-label="Anterior"
         >
@@ -251,7 +267,7 @@ export default function ShortsPage() {
           size="icon"
           variant="outline"
           onClick={goNext}
-          disabled={index === shorts.length - 1}
+          disabled={safeIndex === shorts.length - 1}
           className="h-10 w-10 rounded-full bg-card/90 border-border backdrop-blur"
           aria-label="Siguiente"
         >
@@ -264,7 +280,7 @@ export default function ShortsPage() {
             key={i}
             onClick={() => setIndex(i)}
             className={`h-1.5 rounded-full transition-all ${
-              i === index ? 'w-6 bg-emerald-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
+              i === safeIndex ? 'w-6 bg-emerald-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
             }`}
             aria-label={`Ir al corto ${i + 1}`}
           />

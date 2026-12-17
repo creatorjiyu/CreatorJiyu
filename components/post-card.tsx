@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAppSettings } from '@/lib/app-settings';
+import { useContent } from '@/lib/content-store';
+import { useModQueue } from '@/lib/mod-queue';
+import { ReportButton } from '@/components/report-button';
 import {
   type Post,
   type Comment,
@@ -25,6 +28,7 @@ import {
   MessageCircle,
   Play,
   Send,
+  ShieldAlert,
   Smile,
   ThumbsUp,
 } from 'lucide-react';
@@ -183,6 +187,10 @@ interface PostCardProps {
 
 export function PostCard({ post }: PostCardProps) {
   const { subscribed, toggleSubscribe } = useAppSettings();
+  const { getStatus, getReports } = useContent();
+  const { markProtected } = useModQueue();
+  const status = getStatus(post.id);
+  const reportCount = getReports(post.id);
   const isSubscribed = subscribed.includes(post.channel);
   const [comments, setComments] = useState<Comment[]>(post.comments);
   const [showComments, setShowComments] = useState(false);
@@ -219,6 +227,7 @@ export function PostCard({ post }: PostCardProps) {
   };
 
   const handleDownloadMedia = async () => {
+    markProtected(post.id);
     try {
       const res = await fetch(post.media, { mode: 'cors' });
       const blob = await res.blob();
@@ -249,6 +258,12 @@ export function PostCard({ post }: PostCardProps) {
             >
               {post.type === 'video' ? 'Video' : post.type === 'short' ? 'Video Corto' : 'Imagen'}
             </Badge>
+            {status === 'revision' && (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-400/40 bg-amber-400/10 text-amber-400 shrink-0">
+                <ShieldAlert className="h-3 w-3 mr-1" />
+                En revisión
+              </Badge>
+            )}
           </div>
           <div className="text-xs text-muted-foreground truncate">
             {post.channel} · {post.time}
@@ -387,6 +402,7 @@ export function PostCard({ post }: PostCardProps) {
             </button>
           </PopoverContent>
         </Popover>
+        <ReportButton postId={post.id} />
       </div>
 
       {/* Comentarios */}

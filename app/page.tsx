@@ -2,18 +2,24 @@
 
 import { useMemo, useState } from 'react';
 import { PostCard } from '@/components/post-card';
+import { UploadBar } from '@/components/upload-bar';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { POSTS } from '@/lib/types';
-import { Search } from 'lucide-react';
-
-export default function HomePage() {
+import { useContent } from '@/lib/content-store';
+import { Search } from 'lucide-react';export default function HomePage() {
+  const { posts, getStatus } = useContent();
   const [filter, setFilter] = useState<'todos' | 'video' | 'short' | 'image'>('todos');
   const [query, setQuery] = useState('');
 
-  const posts = useMemo(() => {
-    return POSTS.filter((p) => {
-      const matchType = filter === 'todos' || p.type === filter || (filter === 'video' && p.type === 'video');
+  const visible = useMemo(
+    () => posts.filter((p) => getStatus(p.id) !== 'bloqueado'),
+    [posts, getStatus]
+  );
+
+  const filtered = useMemo(() => {
+    return visible.filter((p) => {
+      const matchType = filter === 'todos' || p.type === filter;
       const q = query.trim().toLowerCase();
       const matchQuery =
         !q ||
@@ -22,7 +28,7 @@ export default function HomePage() {
         p.description.toLowerCase().includes(q);
       return matchType && matchQuery;
     });
-  }, [filter, query]);
+  }, [visible, filter, query]);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-5">
@@ -32,6 +38,8 @@ export default function HomePage() {
           Videos e imágenes de los canales que sigues y descubrimientos para ti.
         </p>
       </div>
+
+      <UploadBar feed="home" />
 
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
         <div className="relative flex-1">
@@ -54,18 +62,18 @@ export default function HomePage() {
       </div>
 
       <div className="space-y-5">
-        {posts.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border py-16 text-center">
             <p className="text-sm text-muted-foreground">
               No se encontró contenido para «{query}».
             </p>
           </div>
         ) : (
-          posts.map((post, i) => (
+          filtered.map((post, i) => (
             <div
               key={post.id}
               className="animate-slide-up"
-              style={{ animationDelay: `${i * 60}ms` }}
+              style={{ animationDelay: `${Math.min(i, 5) * 60}ms` }}
             >
               <PostCard post={post} />
             </div>

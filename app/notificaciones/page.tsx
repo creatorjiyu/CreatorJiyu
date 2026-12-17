@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { NOTIFICATIONS, type Notification } from '@/lib/types';
+import { useContent } from '@/lib/content-store';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { BadgeCheck, BellOff, CheckCheck, Heart, MessageCircle, ShieldCheck, UserPlus, AtSign } from 'lucide-react';
@@ -16,11 +17,13 @@ const TYPE_ICONS: Record<Notification['type'], { icon: LucideIcon; className: st
 };
 
 export default function NotificacionesPage() {
-  const [items, setItems] = useState<Notification[]>(NOTIFICATIONS);
+  const { notifications, markAllRead, markRead } = useContent();
+  const [items] = useState<Notification[]>(NOTIFICATIONS);
+  const list = notifications.length >= items.length ? notifications : items;
   const [filter, setFilter] = useState<'todas' | 'nuevas'>('todas');
 
-  const visible = filter === 'nuevas' ? items.filter((n) => !n.read) : items;
-  const unreadCount = items.filter((n) => !n.read).length;
+  const visible = filter === 'nuevas' ? list.filter((n) => !n.read) : list;
+  const unreadCount = list.filter((n) => !n.read).length;
 
   const markAllRead = () => setItems((prev) => prev.map((n) => ({ ...n, read: true })));
 
@@ -78,9 +81,7 @@ export default function NotificacionesPage() {
             return (
               <button
                 key={n.id}
-                onClick={() =>
-                  setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)))
-                }
+                onClick={() => markRead(n.id)}
                 className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all animate-slide-up ${
                   n.read
                     ? 'border-border/60 bg-card/50 hover:bg-card'
@@ -117,7 +118,7 @@ export default function NotificacionesPage() {
         )}
       </div>
 
-      {unreadCount === 0 && items.length > 0 && (
+      {unreadCount === 0 && list.length > 0 && (
         <p className="flex items-center justify-center gap-1.5 pt-2 text-xs text-muted-foreground">
           <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
           Todo leído

@@ -11,6 +11,7 @@ import {
   type QueueStatus,
 } from '@/lib/types';
 import { useAppSettings } from '@/lib/app-settings';
+import { useContent } from '@/lib/content-store';
 import {
   useModQueue,
   formatRemaining,
@@ -25,25 +26,27 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertTriangle,
+  ArrowUpFromLine,
   CheckCircle2,
   Download,
   FileText,
   Image as ImageIcon,
+  Lock,
   Scale,
-  ShieldAlert,
   ShieldCheck,
   ThumbsDown,
   ThumbsUp,
   Timer,
+  Unlock,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 const TYPE_ICONS: Record<ContentType, LucideIcon> = {
-  video: ShieldAlert,
+  video: ShieldCheck,
   short: AlertTriangle,
   image: ImageIcon,
   comment: FileText,
-  message: ShieldCheck,
+  message: Scale,
 };
 
 const STATUS_STYLES: Record<QueueStatus, string> = {
@@ -53,14 +56,9 @@ const STATUS_STYLES: Record<QueueStatus, string> = {
   indefinido: 'border-zinc-400/40 bg-zinc-400/10 text-zinc-300',
 };
 
-function ModCard({
-  item,
-  now,
-}: {
-  item: ModItem;
-  now: number;
-}) {
+function ModCard({ item, now }: { item: ModItem; now: number }) {
   const { role } = useAppSettings();
+  const { setPostStatus, notify } = useContent();
   const { vote, setStatus, requestTie, markProtected } = useModQueue();
   const { toast } = useToast();
   const currentRole = ROLES.find((r) => r.id === role)!;
@@ -69,6 +67,12 @@ function ModCard({
 
   const apropiados = item.votes.filter((v) => v.vote === 'apropiado').length;
   const inapropiados = item.votes.filter((v) => v.vote === 'inapropiado').length;
+
+  const move = (id: string, status: QueueStatus, msg: string) => {
+    setStatus(id, status);
+    setPostStatus(id, status);
+    toast({ title: msg });
+  };
 
   const handleDownload = (kind: 'txt' | 'png') => {
     markProtected(item.id);
@@ -84,18 +88,41 @@ function ModCard({
     vote(item.id, v, 'Tú', role);
     toast({
       title: v === 'apropiado' ? 'Voto: Apropiado' : 'Voto: Inapropiado',
-      description: 'Tu voto adelantado quedó registrado. Ganaste una medalla de moderación.',
+      description: 'Tu voto adelantado quedó registrado.',
     });
   };
 
   const adminDecide = (v: ModVote) => {
-    setStatus(item.id, v === 'apropiado' ? 'subido' : 'bloqueado');
-    toast({
-      title: 'Decisión de Admin aplicada',
-      description:
-        'El caso se movió de estado y se envió notificación automática al Creador.',
+    const status: QueueStatus = v === 'apropiado' ? 'subido' : 'bloqueado';
+    move(item.id, status, 'Decisión de Admin aplicada');
+    notify({
+      type: 'moderation',
+      title: 'Decisión de Admin',
+      body: `"${item.title}" fue ${status === 'subido' ? 'aprobado y subido' : 'bloqueado'} por un Admin. Tú puedes anularlo como Rango Supremo.`,
     });
   };
+
+  const handleTie = () => {
+    requestTie(item.id);
+    setStatus(item.id, 'indefinido');
+    setPostStatus(item.id, 'indefinido');
+    if (currentRole.id === 'admin') {
+      notify({
+        type: 'moderation',
+        title: 'Última Palabra solicitada',
+        body: `Un Admin movió "${item.title}" a Indefinido y pide tu decisión final como Creador.`,
+      });
+    }
+    toast({
+      title: 'Empate / Última Palabra',
+      description:
+        currentRole.id === 'admin'
+          ? 'El caso pasó a Indefinido y se notificó al Creador.'
+          : 'El caso quedó marcado para decisión de máxima autoridad.',
+    });
+  };
+
+  const isCreador = currentRole.id === 'creador';
 
   return (
     <Card className="border-border bg-card animate-fade-in">
@@ -168,15 +195,20 @@ function ModCard({
               </Button>
             </>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              requestTie(item.id);
-              toast({ title: 'Empate / Última Palabra', description: 'El caso quedó marcado para decisión de máxima autoridad.' });
-            }}
-          >
+          {isCreador && (
+            <>
+              <Button size="sm" className="h-8 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-semibold" onClick={() => move(item.id, 'subido', 'Forzado por el Creador: Subido')}>
+                <ArrowUpFromLine className="h-3.5 w-3.5 mr-1" /> Subir
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 border-red-400/40 text-red-400 hover:bg-red-500/10" onClick={() => move(item.id, 'bloqueado', 'Forzado por el Creador: Bloqueado')}>
+                <Lock className="h-3.5 w-3.5 mr-1" /> Bloquear
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 border-sky-400/40 text-sky-400 hover:bg-sky-500/10" onClick={() => move(item.id, 'revision', 'Forzado por el Creador: de vuelta a En Revisión')}>
+                <Unlock className="h-3.5 w-3.5 mr-1" /> Sacar de Bloqueados
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="ghost" className="h-8 text-muted-foreground hover:text-foreground" onClick={handleTie}>
             <Scale className="h-3.5 w-3.5 mr-1" /> Empate / Última Palabra
           </Button>
           <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => handleDownload('txt')}>

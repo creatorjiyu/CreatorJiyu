@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useContent } from '@/lib/content-store';
 import {
   QUEUE_ITEMS,
   type ModItem,
@@ -174,7 +175,29 @@ export function useModQueue() {
     setItems(seedItems());
   }, []);
 
-  return { items: items ?? [], loaded: !!items, vote, setStatus, requestTie, markProtected, resetQueue };
+  const addCase = useCallback(
+    (item: Pick<ModItem, 'id' | 'title' | 'author' | 'avatar' | 'reason' | 'detail' | 'contentType'>) => {
+      setItems((prev) => {
+        const next: ModItem[] = [
+          {
+            ...item,
+            status: 'revision' as const,
+            expiresAt: Date.now() + DAY_MS,
+            votes: [],
+            tieRequested: false,
+          },
+          ...prev.filter((p) => p.id !== item.id),
+        ];
+        try {
+          localStorage.setItem(MOD_KEY, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    },
+    []
+  );
+
+  return { items: items ?? [], loaded: !!items, vote, setStatus, requestTie, markProtected, resetQueue, addCase };
 }
 
 export function formatRemaining(expiresAt: number, now: number): string {
