@@ -25,7 +25,6 @@ export default function NotificacionesPage() {
   const visible = filter === 'nuevas' ? list.filter((n) => !n.read) : list;
   const unreadCount = list.filter((n) => !n.read).length;
 
-  const markAllRead = () => setItems((prev) => prev.map((n) => ({ ...n, read: true })));
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-5">
